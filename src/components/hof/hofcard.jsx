@@ -7,7 +7,6 @@ function HofCard({ player, onClick, onEdit, onDelete }) {
           alt={player.name}
           className="hof-card-image"
         />
-
         <h3>{player.name}</h3>
       </div>
 
