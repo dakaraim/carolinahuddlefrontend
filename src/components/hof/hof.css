@@ -479,3 +479,48 @@
     width: 100%;
   }
 }
+
+.hof-card-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px;
+}
+
+.hof-edit-button,
+.hof-delete-button {
+  flex: 1;
+  padding: 10px 14px;
+  border: none;
+  border-radius: 4px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.hof-edit-button {
+  background-color: #00a9e0;
+  color: #fff;
+}
+
+.hof-edit-button:hover {
+  background-color: #0087b5;
+}
+
+.hof-delete-button {
+  background-color: #b82032;
+  color: #fff;
+}
+
+.hof-delete-button:hover {
+  background-color: #8f1425;
+}
+
+.hof-card-content {
+  cursor: pointer;
+}
+
+.hof-card-actions button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}

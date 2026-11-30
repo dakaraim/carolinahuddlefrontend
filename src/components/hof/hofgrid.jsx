@@ -23,7 +23,9 @@ function HofGrid() {
   const [formData, setFormData] = useState(initialForm);
   const [formErrors, setFormErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
+  const [editingPlayer, setEditingPlayer] = useState(null);
 
+  // Get all Hall of Fame players from the server
   useEffect(() => {
     const fetchPlayers = async () => {
       try {
@@ -45,6 +47,7 @@ function HofGrid() {
     fetchPlayers();
   }, []);
 
+  // Handle changes to form inputs
   const handleChange = (event) => {
     const { name, value } = event.target;
 
@@ -56,6 +59,75 @@ function HofGrid() {
     setSuccess("");
   };
 
+  // Open the form to edit an existing player
+  const handleEdit = (player) => {
+    setEditingPlayer(player);
+
+    setFormData({
+      name: player.name,
+      number: String(player.number),
+      position: player.position,
+      years: player.years,
+      description: player.description,
+      img_name: player.img_name,
+    });
+
+    setFormErrors({});
+    setError("");
+    setSuccess("");
+
+    document.getElementById("add-player-section")?.scrollIntoView({
+      behavior: "smooth",
+    });
+  };
+
+  // Delete a Hall of Fame player
+  const handleDelete = async (player) => {
+    const confirmed = window.confirm(
+      `Are you sure you want to delete ${player.name}?`
+    );
+
+    if (!confirmed) return;
+
+    setError("");
+    setSuccess("");
+
+    try {
+      const response = await fetch(`${API_URL}/${player.id}`, {
+        method: "DELETE",
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Could not delete player.");
+      }
+
+      // Remove deleted player from React state
+      setPlayers((current) =>
+        current.filter((item) => item.id !== player.id)
+      );
+
+      // Close modal if deleted player is selected
+      if (selectedPlayer?.id === player.id) {
+        setSelectedPlayer(null);
+      }
+
+      // Cancel editing if deleted player is being edited
+      if (editingPlayer?.id === player.id) {
+        setEditingPlayer(null);
+        setFormData(initialForm);
+        setFormErrors({});
+      }
+
+      setSuccess(`${player.name} was successfully deleted!`);
+
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  // Validate form information to match server-side Joi validation
   const validateForm = () => {
     const errors = {};
     const number = Number(formData.number);
@@ -92,6 +164,7 @@ function HofGrid() {
     return errors;
   };
 
+  // Submit new players or update existing players
   const handleSubmit = async (event) => {
     event.preventDefault();
 
@@ -109,31 +182,50 @@ function HofGrid() {
     setSubmitting(true);
 
     try {
-      const response = await fetch(API_URL, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          name: formData.name.trim(),
-          number: Number(formData.number),
-          position: formData.position.trim(),
-          years: formData.years.trim(),
-          description: formData.description.trim(),
-          img_name: formData.img_name.trim(),
-        }),
-      });
+      const isEditing = editingPlayer !== null;
+
+      const response = await fetch(
+        isEditing ? `${API_URL}/${editingPlayer.id}` : API_URL,
+        {
+          method: isEditing ? "PUT" : "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            name: formData.name.trim(),
+            number: Number(formData.number),
+            position: formData.position.trim(),
+            years: formData.years.trim(),
+            description: formData.description.trim(),
+            img_name: formData.img_name.trim(),
+          }),
+        }
+      );
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || "Could not add player.");
+        throw new Error(data.message || "Could not save player.");
       }
 
-      setPlayers((current) => [...current, data.player]);
-      setSuccess("Player successfully added to the Hall of Fame!");
+      if (isEditing) {
+        setPlayers((current) =>
+          current.map((player) =>
+            player.id === editingPlayer.id ? data.player : player
+          )
+        );
+
+        setSuccess("Player successfully updated!");
+        setEditingPlayer(null);
+      } else {
+        setPlayers((current) => [...current, data.player]);
+
+        setSuccess("Player successfully added to the Hall of Fame!");
+      }
+
       setFormData(initialForm);
       setFormErrors({});
+
     } catch (err) {
       setError(err.message);
     } finally {
@@ -141,8 +233,18 @@ function HofGrid() {
     }
   };
 
+  // Cancel editing and reset form
+  const handleCancelEdit = () => {
+    setEditingPlayer(null);
+    setFormData(initialForm);
+    setFormErrors({});
+    setSuccess("");
+    setError("");
+  };
+
+  // Navigate between players in the player modal
   const changePlayer = (direction) => {
-    if (!selectedPlayer) return;
+    if (!selectedPlayer || players.length === 0) return;
 
     const currentIndex = players.findIndex(
       (player) => player.id === selectedPlayer.id
@@ -164,16 +266,20 @@ function HofGrid() {
 
   return (
     <>
+      {/* Hall of Fame player list - data pulled from server */}
       <div id="hof-grid">
         {players.map((player) => (
           <HofCard
             key={player.id}
             player={player}
             onClick={() => setSelectedPlayer(player)}
+            onEdit={() => handleEdit(player)}
+            onDelete={() => handleDelete(player)}
           />
         ))}
       </div>
 
+      {/* Player details modal */}
       <PlayerModal
         player={selectedPlayer}
         onClose={() => setSelectedPlayer(null)}
@@ -181,16 +287,26 @@ function HofGrid() {
         onPrevious={() => changePlayer(-1)}
       />
 
+      {/* Add and Edit Player Form */}
       <section id="add-player-section">
         <div className="add-player-heading">
-          <h2>ADD TO THE <span>HALL OF FAME</span></h2>
-          <p>Recognize another Carolina Panthers legend.</p>
+          <h2>
+            {editingPlayer ? "EDIT" : "ADD TO THE"}{" "}
+            <span>HALL OF FAME</span>
+          </h2>
+
+          <p>
+            {editingPlayer
+              ? `Update information for ${editingPlayer.name}.`
+              : "Recognize another Carolina Panthers legend."}
+          </p>
         </div>
 
         <form id="add-player-form" onSubmit={handleSubmit}>
           <div className="form-row">
             <div className="form-group">
               <label htmlFor="name">Player Name</label>
+
               <input
                 id="name"
                 name="name"
@@ -199,11 +315,15 @@ function HofGrid() {
                 onChange={handleChange}
                 required
               />
-              {formErrors.name && <p className="form-error">{formErrors.name}</p>}
+
+              {formErrors.name && (
+                <p className="form-error">{formErrors.name}</p>
+              )}
             </div>
 
             <div className="form-group">
               <label htmlFor="number">Jersey Number</label>
+
               <input
                 id="number"
                 name="number"
@@ -215,13 +335,17 @@ function HofGrid() {
                 onChange={handleChange}
                 required
               />
-              {formErrors.number && <p className="form-error">{formErrors.number}</p>}
+
+              {formErrors.number && (
+                <p className="form-error">{formErrors.number}</p>
+              )}
             </div>
           </div>
 
           <div className="form-row">
             <div className="form-group">
               <label htmlFor="position">Position</label>
+
               <input
                 id="position"
                 name="position"
@@ -230,11 +354,15 @@ function HofGrid() {
                 onChange={handleChange}
                 required
               />
-              {formErrors.position && <p className="form-error">{formErrors.position}</p>}
+
+              {formErrors.position && (
+                <p className="form-error">{formErrors.position}</p>
+              )}
             </div>
 
             <div className="form-group">
               <label htmlFor="years">Years Played</label>
+
               <input
                 id="years"
                 name="years"
@@ -243,12 +371,16 @@ function HofGrid() {
                 onChange={handleChange}
                 required
               />
-              {formErrors.years && <p className="form-error">{formErrors.years}</p>}
+
+              {formErrors.years && (
+                <p className="form-error">{formErrors.years}</p>
+              )}
             </div>
           </div>
 
           <div className="form-group">
             <label htmlFor="description">Player Description</label>
+
             <textarea
               id="description"
               name="description"
@@ -257,11 +389,15 @@ function HofGrid() {
               onChange={handleChange}
               required
             />
-            {formErrors.description && <p className="form-error">{formErrors.description}</p>}
+
+            {formErrors.description && (
+              <p className="form-error">{formErrors.description}</p>
+            )}
           </div>
 
           <div className="form-group">
             <label htmlFor="img_name">Player Image Path</label>
+
             <input
               id="img_name"
               name="img_name"
@@ -271,10 +407,14 @@ function HofGrid() {
               onChange={handleChange}
               required
             />
-            {formErrors.img_name && <p className="form-error">{formErrors.img_name}</p>}
+
+            {formErrors.img_name && (
+              <p className="form-error">{formErrors.img_name}</p>
+            )}
           </div>
 
           {success && <p className="form-success">{success}</p>}
+
           {error && <p className="form-error">{error}</p>}
 
           <button
@@ -282,12 +422,24 @@ function HofGrid() {
             id="add-player-button"
             disabled={submitting}
           >
-            {submitting ? "ADDING PLAYER..." : "ADD PLAYER"}
+            {submitting
+              ? "SAVING..."
+              : editingPlayer
+                ? "UPDATE PLAYER"
+                : "ADD PLAYER"}
           </button>
+
+          {editingPlayer && (
+            <button
+              type="button"
+              onClick={handleCancelEdit}
+            >
+              CANCEL EDIT
+            </button>
+          )}
         </form>
       </section>
     </>
   );
 }
-
 export default HofGrid;
