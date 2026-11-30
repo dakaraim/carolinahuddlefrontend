@@ -1,13 +1,13 @@
 {
   "files": {
-    "main.css": "/carolinahuddlefrontend/static/css/main.7e142f7d.css",
-    "main.js": "/carolinahuddlefrontend/static/js/main.2ba82a02.js",
+    "main.css": "/carolinahuddlefrontend/static/css/main.6ae78616.css",
+    "main.js": "/carolinahuddlefrontend/static/js/main.3b39a912.js",
     "index.html": "/carolinahuddlefrontend/index.html",
-    "main.7e142f7d.css.map": "/carolinahuddlefrontend/static/css/main.7e142f7d.css.map",
-    "main.2ba82a02.js.map": "/carolinahuddlefrontend/static/js/main.2ba82a02.js.map"
+    "main.6ae78616.css.map": "/carolinahuddlefrontend/static/css/main.6ae78616.css.map",
+    "main.3b39a912.js.map": "/carolinahuddlefrontend/static/js/main.3b39a912.js.map"
   },
   "entrypoints": [
-    "static/css/main.7e142f7d.css",
-    "static/js/main.2ba82a02.js"
+    "static/css/main.6ae78616.css",
+    "static/js/main.3b39a912.js"
   ]
 }
