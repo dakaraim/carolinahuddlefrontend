@@ -4,6 +4,7 @@ import HofCard from "./hofcard";
 import PlayerModal from "./playermodal";
 
 const API_URL = "https://carolinahuddlebackend-1.onrender.com/api/players";
+const BACKEND_URL = API_URL.replace("/api/players", "");
 
 const initialForm = {
   name: "",
@@ -12,6 +13,19 @@ const initialForm = {
   years: "",
   description: "",
   img_name: "",
+};
+
+// Get the correct image location
+const getPlayerImageSrc = (imgName) => {
+  if (!imgName) return "";
+
+  // Uploaded images come from the backend
+  if (imgName.startsWith("uploads/")) {
+    return `${BACKEND_URL}/${imgName}`;
+  }
+
+  // Original images come from the React frontend
+  return `${process.env.PUBLIC_URL}/${imgName.replace(/^\/+/, "")}`;
 };
 
 function HofGrid() {
@@ -24,6 +38,10 @@ function HofGrid() {
   const [formErrors, setFormErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [editingPlayer, setEditingPlayer] = useState(null);
+
+  // Image upload state
+  const [imageFile, setImageFile] = useState(null);
+  const [imagePreview, setImagePreview] = useState("");
 
   // Get all Hall of Fame players from the server
   useEffect(() => {
@@ -59,6 +77,36 @@ function HofGrid() {
     setSuccess("");
   };
 
+  // Handle selecting an image from the computer
+  const handleImageChange = (event) => {
+    const file = event.target.files[0];
+
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      setError("Please select a valid image.");
+      event.target.value = "";
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setError("Image must be 5 MB or smaller.");
+      event.target.value = "";
+      return;
+    }
+
+    setImageFile(file);
+    setImagePreview(URL.createObjectURL(file));
+
+    setFormErrors((current) => ({
+      ...current,
+      img_name: "",
+    }));
+
+    setError("");
+    setSuccess("");
+  };
+
   // Open the form to edit an existing player
   const handleEdit = (player) => {
     setEditingPlayer(player);
@@ -71,6 +119,9 @@ function HofGrid() {
       description: player.description,
       img_name: player.img_name,
     });
+
+    setImageFile(null);
+    setImagePreview(getPlayerImageSrc(player.img_name));
 
     setFormErrors({});
     setError("");
@@ -118,10 +169,11 @@ function HofGrid() {
         setEditingPlayer(null);
         setFormData(initialForm);
         setFormErrors({});
+        setImageFile(null);
+        setImagePreview("");
       }
 
       setSuccess(`${player.name} was successfully deleted!`);
-
     } catch (err) {
       setError(err.message);
     }
@@ -157,8 +209,10 @@ function HofGrid() {
       errors.description = "Description must contain at least 10 characters.";
     }
 
-    if (!formData.img_name.trim()) {
-      errors.img_name = "Image path is required.";
+    // New players need an uploaded image.
+    // Existing players can keep their current image.
+    if (!imageFile && !formData.img_name.trim()) {
+      errors.img_name = "Please upload a player image.";
     }
 
     return errors;
@@ -184,21 +238,27 @@ function HofGrid() {
     try {
       const isEditing = editingPlayer !== null;
 
+      // FormData sends the image file and player information together
+      const playerData = new FormData();
+
+      playerData.append("name", formData.name.trim());
+      playerData.append("number", Number(formData.number));
+      playerData.append("position", formData.position.trim());
+      playerData.append("years", formData.years.trim());
+      playerData.append("description", formData.description.trim());
+
+      if (imageFile) {
+        playerData.append("image", imageFile);
+      } else {
+        // Keep the existing image when editing without a new upload
+        playerData.append("img_name", formData.img_name.trim());
+      }
+
       const response = await fetch(
         isEditing ? `${API_URL}/${editingPlayer.id}` : API_URL,
         {
           method: isEditing ? "PUT" : "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            name: formData.name.trim(),
-            number: Number(formData.number),
-            position: formData.position.trim(),
-            years: formData.years.trim(),
-            description: formData.description.trim(),
-            img_name: formData.img_name.trim(),
-          }),
+          body: playerData,
         }
       );
 
@@ -223,9 +283,16 @@ function HofGrid() {
         setSuccess("Player successfully added to the Hall of Fame!");
       }
 
+      // Reset the form and image upload
       setFormData(initialForm);
       setFormErrors({});
+      setImageFile(null);
+      setImagePreview("");
 
+      const imageInput = document.getElementById("player-image");
+      if (imageInput) {
+        imageInput.value = "";
+      }
     } catch (err) {
       setError(err.message);
     } finally {
@@ -238,8 +305,15 @@ function HofGrid() {
     setEditingPlayer(null);
     setFormData(initialForm);
     setFormErrors({});
+    setImageFile(null);
+    setImagePreview("");
     setSuccess("");
     setError("");
+
+    const imageInput = document.getElementById("player-image");
+    if (imageInput) {
+      imageInput.value = "";
+    }
   };
 
   // Navigate between players in the player modal
@@ -395,18 +469,42 @@ function HofGrid() {
             )}
           </div>
 
+          {/* IMAGE UPLOAD */}
           <div className="form-group">
-            <label htmlFor="img_name">Player Image Path</label>
+            <label htmlFor="player-image">Upload Player Image</label>
 
             <input
-              id="img_name"
-              name="img_name"
-              type="text"
-              placeholder="images/playername.png"
-              value={formData.img_name}
-              onChange={handleChange}
-              required
+              id="player-image"
+              name="image"
+              type="file"
+              accept="image/*"
+              onChange={handleImageChange}
             />
+
+            <p className="image-help">
+              Select an image from your computer. Maximum size: 5 MB.
+            </p>
+
+            {imagePreview && (
+              <div className="image-preview">
+                <p>
+                  {editingPlayer && !imageFile
+                    ? "Current Player Image:"
+                    : "Image Preview:"}
+                </p>
+
+                <img
+                  src={imagePreview}
+                  alt="Player preview"
+                  style={{
+                    width: "150px",
+                    height: "150px",
+                    objectFit: "cover",
+                    borderRadius: "8px",
+                  }}
+                />
+              </div>
+            )}
 
             {formErrors.img_name && (
               <p className="form-error">{formErrors.img_name}</p>
