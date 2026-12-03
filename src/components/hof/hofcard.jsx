@@ -1,9 +1,16 @@
+
+const BACKEND_URL = "https://carolinahuddlebackend-1.onrender.com";
+
 function HofCard({ player, onClick, onEdit, onDelete }) {
+  const imageSrc = player.img_name.startsWith("uploads/")
+    ? `${BACKEND_URL}/${player.img_name}`
+    : `${process.env.PUBLIC_URL}/${player.img_name.replace(/^\/+/, "")}`;
+
   return (
     <div className="hof-card">
       <div onClick={onClick} className="hof-card-content">
         <img
-          src={`${process.env.PUBLIC_URL}/${player.img_name.replace(/^\/+/, "")}`}
+          src={imageSrc}
           alt={player.name}
           className="hof-card-image"
         />
